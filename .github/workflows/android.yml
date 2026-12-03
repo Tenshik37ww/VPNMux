@@ -15,8 +15,14 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
 
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
+      # Android SDK уже установлен на раннере (ANDROID_HOME); докачиваем только нужные компоненты
+      - name: Android SDK (NDK, платформа, build-tools)
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKM="$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager | head -n1)"
+          echo "sdkmanager: $SDKM"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
 
       # hev-socks5-tunnel (TUN -> SOCKS5): берём сами, если подмодуль не добавлен
       - name: hev-socks5-tunnel
