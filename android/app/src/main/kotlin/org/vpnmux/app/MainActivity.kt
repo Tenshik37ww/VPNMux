@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
             override fun onPageFinished(view: WebView, url: String) { pageReady = true; flushImport() }
         }
         web.webChromeClient = object : WebChromeClient() {
-            override fun onShowFileChooser(w: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
+            override fun onShowFileChooser(w: WebView, cb: ValueCallback<Array<Uri>>, p: WebChromeClient.FileChooserParams): Boolean {
                 fileCb?.onReceiveValue(null); fileCb = cb
                 return try { fileLauncher.launch(p.createIntent()); true } catch (e: Exception) { fileCb = null; false }
             }
