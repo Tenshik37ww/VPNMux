@@ -10,6 +10,7 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg1:#0e1520;--bg2:#1d2c3e;--glass:rgba(255,255,255,.07);--glass2:rgba(255,255,255,.13);--ink:#e8eef5;--mut:#93a1b3;--line:rgba(255,255,255,.15);--sh:0 12px 32px rgba(0,0,0,.35);color-scheme:dark}}
 :root[data-theme=dark]{--bg1:#0e1520;--bg2:#1d2c3e;--glass:rgba(255,255,255,.07);--glass2:rgba(255,255,255,.13);--ink:#e8eef5;--mut:#93a1b3;--line:rgba(255,255,255,.15);--sh:0 12px 32px rgba(0,0,0,.35);color-scheme:dark}
 *{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{font:500 14px/1.4 Manrope,system-ui,sans-serif;color:var(--ink);background:linear-gradient(135deg,var(--bg1),var(--bg2));padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);overflow:hidden}
 button,textarea,input{font:inherit;color:inherit}
@@ -55,7 +56,8 @@ h2{font-size:19px;font-weight:600;margin-bottom:16px}
 .drop{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:calc(var(--r)*.7);border:1.5px dashed var(--line);background:var(--glass);margin-bottom:18px;transition:all .25s}
 .drop.over{border-color:var(--ac);transform:scale(1.015);background:var(--glass2)}
 .drop span{flex:1;color:var(--mut)}
-.p{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:8px;border-radius:calc(var(--r)*.7);background:var(--glass2);border:1px solid var(--line);animation:pin .5s cubic-bezier(.3,1.3,.4,1) both;cursor:pointer;transition:box-shadow .25s,transform .25s}
+.p{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:8px;border-radius:calc(var(--r)*.7);background:var(--glass2);border:1px solid var(--line);cursor:pointer;transition:box-shadow .25s,transform .25s}
+.p.new{animation:pin .5s cubic-bezier(.3,1.3,.4,1) both}
 .p:hover{transform:translateX(3px)}
 .p.sel{box-shadow:0 0 0 2px var(--ac)}
 @keyframes pin{from{opacity:0;transform:scale(.92) translateY(8px)}}
@@ -117,6 +119,7 @@ body.noanim *,body.noanim *::before{animation:none!important;transition:none!imp
     <div class="gl" id="gl"><canvas id="cv"></canvas></div>
     <div class="place" id="pl">—</div><div class="t" id="tm">00:00:00</div><div class="mut" id="st"></div><div class="bar" id="bar" hidden><i></i></div>
     <div class="row" style="margin-top:14px"><button class="btn" id="go" style="flex:1"></button></div>
+    <button class="btn s" id="unb" hidden style="margin-top:8px;width:100%">Разблокировать сеть</button>
     <div class="mut" id="tr" style="margin-top:10px"></div>
   </div>
   
@@ -135,12 +138,18 @@ body.noanim *,body.noanim *::before{animation:none!important;transition:none!imp
   <div class="f"><label>Скругление <span id="vr"></span></label><input type="range" id="rr" min="6" max="34"></div>
   <div class="f"><label>Панель навигации</label><div class="seg" id="sNav"></div></div>
   <div class="f"><label>Анимации</label><div class="seg" id="sAn"></div></div>
+  <h2 style="margin-top:22px;font-size:16px">Безопасность</h2>
+  <div class="f"><label>Kill-switch: блокировать трафик вне VPN</label><div class="seg" id="sKs"></div></div>
+  <div class="f"><label>Локальная сеть при kill-switch</label><div class="seg" id="sLan"></div></div>
+  <div class="mut" style="text-align:left;font-size:12px">Применяется при следующем подключении. Если туннель оборвётся, сеть останется заблокированной, пока вы не нажмёте «Отключить» или «Разблокировать сеть».</div>
+<div class="f" id="aksw" hidden><button class="btn s" id="sysvpn" style="width:100%">Системный kill-switch (Постоянный VPN)</button><div class="mut" style="text-align:left;font-size:12px;margin-top:6px">Откроет настройки VPN Android: включите «Постоянный VPN» и «Блокировать соединения без VPN» для vpnmux.</div></div>
 </aside>
 <dialog class="g" id="dlg">
   <h2>Новый профиль</h2>
   <div class="seg" id="tabs" style="margin-bottom:14px"></div>
   <div class="pane on" data-t="awg"><textarea id="ta" placeholder="[Interface]&#10;PrivateKey = …&#10;Jc = 5&#10;…&#10;[Peer]&#10;…" spellcheck="false"></textarea><div class="row" style="margin-top:8px"><button class="btn s" id="bf2">Выбрать .conf</button><span class="mut">AmneziaWG 1.x и 2.0 определяются автоматически</span></div></div>
-  <div class="pane" data-t="hy2"><input class="in" id="hu" placeholder="hysteria2://пароль@host:443/?sni=…#название" spellcheck="false"><div class="mut" style="text-align:left">Ссылка-приглашение Hysteria2 (hysteria2:// или hy2://)</div></div>
+  <div class="pane" data-t="hy2"><textarea id="hu" style="height:110px" placeholder="hysteria2://пароль@host:443/?sni=…#название&#10;или ссылка-подписка https://… (можно несколько строк)" spellcheck="false"></textarea></div>
+  <div class="pane" data-t="vless"><textarea id="vu" style="height:110px" placeholder="vless://uuid@host:443?security=reality&amp;pbk=…&amp;sid=…#название&#10;или ссылка-подписка https://… (можно несколько строк)" spellcheck="false"></textarea></div>
   <div class="pane" data-t="ovpn"><div class="row"><button class="btn s" id="bo">Выбрать .ovpn</button><span class="mut" id="on">файл не выбран</span></div><input class="in" id="ou" placeholder="Логин (если нужен)" style="margin-top:10px"><input class="in" id="op" type="password" placeholder="Пароль"></div>
   <div class="err" id="er"></div>
   <div class="row" style="justify-content:flex-end"><button class="btn s" id="dc">Отмена</button><button class="btn" id="di">Добавить</button></div>
@@ -153,17 +162,19 @@ const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&'
 const ls={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const IC={shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',list:'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',dl:'M12 3v12m0 0l-4-4m4 4l4-4M4 20h16',sun:'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',tr:'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',cp:'M8 8h12v12H8zM4 16V4h12'};
 const ic=n=>`<svg class="i" viewBox="0 0 24 24"><path d="${IC[n]}"/></svg>`;
-let S={accent:'#12172b',theme:'auto',blur:24,radius:22,anim:true,nav:'side',...ls.get('vm.s',{})};
-const TA=window.__TAURI__,inv=TA&&TA.core&&TA.core.invoke,native=!!inv;
-const PROT={amneziawg:['AmneziaWG 1.x','AWG 1','Обфусцированный WireGuard'],amneziawg2:['AmneziaWG 2.0','AWG 2','Диапазоны H, S3/S4 и CPS-пакеты'],hysteria2:['Hysteria2','HY2','Быстрый туннель поверх QUIC'],openvpn:['OpenVPN','OVPN','Классический TLS-туннель']};
-const DEMO=[{id:'d1',name:'Франкфурт',protocol:'amneziawg2',endpoint:'fra.example.com:51820',lat:50.11,lon:8.68,place:'Frankfurt, Germany'},{id:'d2',name:'Токио',protocol:'hysteria2',endpoint:'tyo.example.com:443',lat:35.68,lon:139.69,place:'Tokyo, Japan'},{id:'d3',name:'Нью-Йорк',protocol:'openvpn',endpoint:'nyc.example.com:1194',lat:40.71,lon:-74.0,place:'New York, USA'},{id:'d4',name:'Сингапур',protocol:'amneziawg',endpoint:'sin.example.com:51820',lat:1.35,lon:103.82,place:'Singapore'}];
-const idle=(p,id)=>({phase:p,message:'',progress:null,since:p=='up'?Date.now():0,id:id||''});
+let S={accent:'#12172b',theme:'auto',blur:24,radius:22,anim:true,nav:'side',ks:false,lan:false,...ls.get('vm.s',{})};
+const TA=window.__TAURI__,AB=window.AndroidBridge,isAndroid=!!AB;let _seq=0;const _pend={};
+window.__bridgeResult=(id,ok,v)=>{const p=_pend[id];if(!p)return;delete _pend[id];ok?p.res(v):p.rej(v)};
+const inv=AB?((cmd,args)=>new Promise((res,rej)=>{const id=++_seq;_pend[id]={res,rej};AB.invoke(cmd,JSON.stringify(args||{}),id)})):(TA&&TA.core&&TA.core.invoke),native=!!inv;
+const PROT={amneziawg:['AmneziaWG 1.x','AWG 1','Обфусцированный WireGuard'],amneziawg2:['AmneziaWG 2.0','AWG 2','Диапазоны H, S3/S4 и CPS-пакеты'],amneziawg3:['AmneziaWG 3.0 / 3.1','AWG 3','Header Protection, паддинг, тайминги'],hysteria2:['Hysteria2','HY2','Быстрый туннель поверх QUIC'],vless:['VLESS','VLESS','Reality, XHTTP, mKCP, WS, gRPC'],openvpn:['OpenVPN','OVPN','Классический TLS-туннель']};
+const DEMO=[{id:'d1',name:'Франкфурт',protocol:'amneziawg2',endpoint:'fra.example.com:51820',lat:50.11,lon:8.68,place:'Frankfurt, Germany'},{id:'d2',name:'Токио',protocol:'hysteria2',endpoint:'tyo.example.com:443',lat:35.68,lon:139.69,place:'Tokyo, Japan'},{id:'d3',name:'Нью-Йорк',protocol:'openvpn',endpoint:'nyc.example.com:1194',lat:40.71,lon:-74.0,place:'New York, USA'},{id:'d5',name:'Амстердам',protocol:'vless',endpoint:'ams.example.com:443',lat:52.37,lon:4.90,place:'Amsterdam, Netherlands'},{id:'d4',name:'Сингапур',protocol:'amneziawg',endpoint:'sin.example.com:51820',lat:1.35,lon:103.82,place:'Singapore'}];
+const idle=(p,id)=>({phase:p,message:'',progress:null,since:p=='up'?Date.now():0,id:id||'',ks:p=='up'&&!!S.ks});
 const sim={s:idle('idle')};
 const api=native?{
   list:()=>inv('profiles'),save:(name,toml)=>inv('save_profile',{name,toml}),
   ovpn:(name,ovpn,username,password)=>inv('save_openvpn',{name,ovpn,username,password}),
   del:id=>inv('delete_profile',{id}),toml:id=>inv('export_toml',{id}),
-  connect:id=>inv('connect',{id}),stop:()=>inv('disconnect'),status:()=>inv('status'),me:()=>inv('my_location')
+  fetchSub:url=>inv('fetch_subscription',{url}),connect:(id,ks,lan)=>inv('connect',{id,ks,lan}),release:()=>inv('release_network'),tray:text=>inv('tray_status',{text}),stop:()=>inv('disconnect'),status:()=>inv('status'),me:()=>inv('my_location')
 }:{
   list:async()=>ls.get('vm.demo',DEMO),
   save:async(name,t)=>{const g=k=>(t.match(new RegExp('^'+k+' = "([^"]*)"','m'))||[])[1]||'';const ep=g('endpoint')||g('server'),hh=[...ep].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);const p={id:'p'+Date.now(),name,protocol:g('protocol'),endpoint:ep,lat:hh%120-60,lon:hh*7%340-170,place:'Демо-координаты'};const l=ls.get('vm.demo',DEMO);l.unshift(p);ls.set('vm.demo',l);return p},
@@ -172,9 +183,11 @@ const api=native?{
   toml:async()=>'# В демо-режиме конфиги не сохраняются',
   connect:async id=>{clearInterval(sim.i);let n=0;sim.s={...idle('downloading',id),message:'Загрузка компонента…',progress:0};sim.i=setInterval(()=>{n+=25;if(n<100){sim.s.progress=n;return}clearInterval(sim.i);sim.s={...idle('connecting',id),message:'Подключение…'};setTimeout(()=>{if(sim.s.phase=='connecting')sim.s=idle('up',id)},900)},300)},
   stop:async()=>{clearInterval(sim.i);sim.s=idle('stopped')},
+  release:async()=>{sim.s=idle('idle')},tray:async()=>{},fetchSub:async()=>{throw 'Подписки доступны только в приложении vpnmux'},
   status:async()=>sim.s,
   me:async()=>[52.52,13.4,'Berlin, Germany']
 };
+const seen=new Set();let _lh='',_mh='';
 let P=[],sel=null,proto='all',cs=idle('idle'),stopping=false,poll=null,me=null;
 /* ---------- parser ---------- */
 function parseConf(t,fn){
@@ -186,16 +199,19 @@ function parseConf(t,fn){
   if(!I||!R)throw Error('Нужны разделы [Interface] и [Peer].');
   if(!I.privatekey||!R.publickey||!R.endpoint)throw Error('Не хватает PrivateKey, PublicKey или Endpoint.');
   const o={};['jc','jmin','jmax','s1','s2','s3','s4','h1','h2','h3','h4','i1','i2','i3','i4','i5'].forEach(k=>{if(I[k]!==undefined)o[k]=I[k]});
+  const M3={headerprotectionkey:'header_protection_key',contentpaddingaddition:'content_padding_addition',rekeyaftertime:'rekey_after_time',rekeytimeout:'rekey_timeout',rejectaftertime:'reject_after_time',keepalivetimeout:'keepalive_timeout',maxhandshakeattempts:'max_handshake_attempts',randomtrailers:'random_trailers',disablecookies:'disable_cookies'};
+  for(const k in M3)if(I[k]!==undefined)o[M3[k]]=I[k];
+  const v3=Object.values(M3).some(k=>k in o);
   if(!('jc' in o||'s1' in o||'h1' in o))throw Error('Это обычный WireGuard: параметров AmneziaWG не найдено.');
   const v2=['s3','s4','i1','i2','i3','i4','i5'].some(k=>k in o)||/-/.test(['h1','h2','h3','h4'].map(k=>o[k]||'').join(''));
   if(+o.jmin>+o.jmax)throw Error('Jmin не может быть больше Jmax.');
   if(+o.s1+56===+o.s2)throw Error('S1 + 56 не должно равняться S2.');
   const nm=(fn||'').replace(/\.(conf|txt)$/i,'')||R.endpoint.replace(/:\d+$/,'');
-  return{id:'p'+Date.now()+Math.random().toString(16).slice(2,6),name:nm,ver:v2?2:1,addr:I.address||'',dns:I.dns||'',mtu:I.mtu,ep:R.endpoint,pub:R.publickey,ka:R.persistentkeepalive,allowed:R.allowedips,priv:I.privatekey,psk:R.presharedkey,o};
+  return{id:'p'+Date.now()+Math.random().toString(16).slice(2,6),name:nm,ver:v3?3:v2?2:1,addr:I.address||'',dns:I.dns||'',mtu:I.mtu,ep:R.endpoint,pub:R.publickey,ka:R.persistentkeepalive,allowed:R.allowedips,priv:I.privatekey,psk:R.presharedkey,o};
 }
 function toml(p){
   const q=v=>/^\d+$/.test(v)?v:JSON.stringify(v),a=s=>'['+s.split(',').filter(Boolean).map(x=>JSON.stringify(x.trim()))+']';
-  let s=`protocol = "amneziawg${p.ver==2?'2':''}"\nprivate_key = "${p.priv||'ВСТАВЬТЕ_PRIVATE_KEY'}"\naddress = ${a(p.addr)}\n`;
+  let s=`protocol = "amneziawg${p.ver==3?'3':p.ver==2?'2':''}"\nprivate_key = "${p.priv||'ВСТАВЬТЕ_PRIVATE_KEY'}"\naddress = ${a(p.addr)}\n`;
   if(p.dns)s+=`dns = ${a(p.dns)}\n`;if(p.mtu)s+=`mtu = ${p.mtu}\n`;
   s+=`\n[peer]\npublic_key = "${p.pub}"\nendpoint = "${p.ep}"\n`;if(p.allowed)s+=`allowed_ips = ${a(p.allowed)}\n`;if(p.psk)s+=`preshared_key = "${p.psk}"\n`;if(p.ka)s+=`persistent_keepalive = ${p.ka}\n`;
   return s+'\n[obfuscation]\n'+Object.entries(p.o).map(([k,v])=>`${k} = ${q(v)}`).join('\n')+'\n';
@@ -206,13 +222,14 @@ const ACT=['starting','downloading','connecting','up'],act=()=>ACT.includes(cs.p
 function draw(){
   const list=P.filter(p=>proto=='all'||p.protocol==proto),n=k=>P.filter(p=>k=='all'||p.protocol==k).length;
   $('#pn').textContent=proto=='all'?'Все протоколы':PROT[proto][0];$('#pt').textContent=proto=='all'?'Все':PROT[proto][1];
-  $('#pmenu').innerHTML=[['all','Все протоколы','Любой тип туннеля'],...Object.entries(PROT).map(([k,v])=>[k,v[0],v[2]])].map(([k,t,d])=>`<button role="option" data-p="${k}" class="${proto==k?'on':''}"><span class="tag">${k=='all'?'Все':PROT[k][1]}</span><span style="flex:1"><b>${t}</b><small>${d}</small></span><span class="cnt">${n(k)}</span></button>`).join('');
+  const mh=[['all','Все протоколы','Любой тип туннеля'],...Object.entries(PROT).map(([k,v])=>[k,v[0],v[2]])].map(([k,t,d])=>`<button role="option" data-p="${k}" class="${proto==k?'on':''}"><span class="tag">${k=='all'?'Все':PROT[k][1]}</span><span style="flex:1"><b>${t}</b><small>${d}</small></span><span class="cnt">${n(k)}</span></button>`).join('');if(mh!==_mh){_mh=mh;$('#pmenu').innerHTML=mh}
   const cid=act()?cs.id:sel;
-  $('#ls').innerHTML=list.length?list.map((p,i)=>`<div class="p ${p.id==cid?'sel':''}" data-id="${esc(p.id)}" style="animation-delay:${i*50}ms"><span class="tag">${PROT[p.protocol]?PROT[p.protocol][1]:esc(p.protocol)}</span><div class="grow"><div class="nm">${esc(p.name)}</div><div class="mut" style="text-align:left">${esc(p.place||p.endpoint)}</div></div>${act()&&cs.id==p.id?'<span class="dot"></span>':''}<button class="ib" data-a="cp" title="Скопировать TOML (секреты скрыты)">${ic('cp')}</button><button class="ib" data-a="rm" title="Удалить">${ic('tr')}</button></div>`).join(''):`<div class="empty">Профилей этого типа пока нет.<br>Нажмите «Добавить» или перетащите файл сюда.</div>`;
+  const lh=list.length?list.map((p,i)=>`<div class="p ${p.id==cid?'sel':''} ${seen.has(p.id)?'':'new'}" data-id="${esc(p.id)}" style="animation-delay:${i*50}ms"><span class="tag">${PROT[p.protocol]?PROT[p.protocol][1]:esc(p.protocol)}</span><div class="grow"><div class="nm">${esc(p.name)}</div><div class="mut" style="text-align:left">${esc(p.place||p.endpoint)}</div></div>${act()&&cs.id==p.id?'<span class="dot"></span>':''}<button class="ib" data-a="cp" title="Скопировать TOML (секреты скрыты)">${ic('cp')}</button><button class="ib" data-a="rm" title="Удалить">${ic('tr')}</button></div>`).join(''):`<div class="empty">Профилей этого типа пока нет.<br>Нажмите «Добавить» или перетащите файл сюда.</div>`;
+  if(lh!==_lh){_lh=lh;$('#ls').innerHTML=lh;list.forEach(p=>seen.add(p.id))}
   const p=cur(),up=cs.phase=='up',busy=stopping||(act()&&!up),nm=p&&PROT[p.protocol]?PROT[p.protocol][0]:'';
   $('#cd').className='card '+(up?'up':busy?'busy':'');
   $('#pl').textContent=p?(p.place||p.endpoint):'Выберите профиль';
-  $('#st').textContent=stopping?'Отключение…':up?`Подключено, ${nm}`:act()?(cs.message||'Подключение…'):cs.phase=='error'?'Ошибка: '+cs.message:p?`Готов: ${p.name}, ${nm}`:'Добавьте профиль';
+  const blk=cs.phase=='blocked';$('#st').textContent=stopping?'Отключение…':up?`Подключено, ${nm}${cs.ks?', kill-switch':''}`:act()?(cs.message||'Подключение…'):blk?'Сеть заблокирована: '+(cs.message||'kill-switch'):cs.phase=='error'?'Ошибка: '+cs.message:p?`Готов: ${p.name}, ${nm}`:'Добавьте профиль';$('#unb').hidden=!blk;if(native){const tt=blk?'vpnmux: сеть заблокирована':up?`vpnmux: подключено, ${p?p.name:''}`:'vpnmux: отключено';if(window._tt!==tt){window._tt=tt;api.tray(tt).catch(()=>{})}}
   $('#go').textContent=stopping?'Отключение…':act()?'Отключить':'Подключиться';
   $('#go').disabled=stopping||(!act()&&!sel);
   $('#tr').textContent=p?p.endpoint:'';
@@ -224,15 +241,15 @@ async function pollStatus(){
   clearTimeout(poll);
   try{cs=await api.status()}catch(e){cs={...idle('error'),message:String(e)}}
   if(stopping&&!act())stopping=false;
-  if(cs.phase=='error')toast(cs.message||'Ошибка туннеля');
+  if(cs.phase=='error'||cs.phase=='blocked')toast(cs.message||'Ошибка туннеля');
   draw();tick();
   if(act()||stopping)poll=setTimeout(pollStatus,700);
 }
 async function toggle(){
   if(act()){stopping=true;draw();try{await api.stop()}catch(e){toast(String(e))}pollStatus();return}
   if(!sel)return;
-  cs={...idle('starting',sel),message:native?'Запрос прав администратора…':'Запуск…'};draw();
-  try{await api.connect(sel)}catch(e){cs=idle('idle');draw();toast(String(e));return}
+  cs={...idle('starting',sel),message:isAndroid?'Запуск VPN…':native?'Запрос прав администратора…':'Запуск…'};draw();
+  try{await api.connect(sel,S.ks,S.lan)}catch(e){cs=idle('idle');draw();toast(String(e));return}
   pollStatus();
 }
 /* ---------- customization ---------- */
@@ -244,7 +261,7 @@ function apply(){
   $('#vb').textContent=S.blur;$('#vr').textContent=S.radius;$('#rb').value=S.blur;$('#rr').value=S.radius;
   seg('#sTheme',[['auto','Авто'],['light','Светлая'],['dark','Тёмная']],'theme');
   seg('#sNav',[['side','Сбоку'],['bottom','Снизу']],'nav',()=>setTimeout(moveInd,520));
-  seg('#sAn',[[true,'Вкл'],[false,'Выкл']],'anim');
+  seg('#sAn',[[true,'Вкл'],[false,'Выкл']],'anim');seg('#sKs',[[true,'Вкл'],[false,'Выкл']],'ks');seg('#sLan',[[true,'Разрешить'],[false,'Блокировать']],'lan');
   $('#sAc').innerHTML=AC.map(c=>`<button style="--c:${c}" data-c="${c}" class="${S.accent==c?'on':''}" aria-label="${c}"></button>`).join('')+`<input type="color" value="${S.accent}" id="cc" aria-label="Свой цвет" style="width:30px;height:30px;border:0;background:none">`;
   ls.set('vm.s',S);
 }
@@ -257,32 +274,83 @@ $('#nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;const n=+b
   if(n==0)$('#cd').scrollIntoView({behavior:'smooth'});if(n==1)$('#pr').scrollIntoView({behavior:'smooth'});
   if(n==2)openDlg();if(n==3)$('#dr').classList.add('open')}
 /* ---------- events ---------- */
-const TABS=[['awg','AmneziaWG'],['hy2','Hysteria2'],['ovpn','OpenVPN']],T2={amneziawg:'awg',amneziawg2:'awg',hysteria2:'hy2',openvpn:'ovpn'};
+const TABS=[['awg','AmneziaWG'],['hy2','Hysteria2'],['vless','VLESS'],['ovpn','OpenVPN']],T2={amneziawg:'awg',amneziawg2:'awg',amneziawg3:'awg',hysteria2:'hy2',vless:'vless',openvpn:'ovpn'};
 let tab='awg',ovf=null;
 function renderTabs(){$('#tabs').innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" class="${tab==k?'on':''}">${l}</button>`).join('');document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.dataset.t==tab))}
 function openDlg(t){tab=t||T2[proto]||'awg';renderTabs();$('#er').textContent='';$('#dlg').showModal()}
 async function added(r){sel=r.id;if(proto!='all'&&proto!=r.protocol)proto=r.protocol;await refresh();toast(`Добавлено: ${r.name}, ${PROT[r.protocol]?PROT[r.protocol][0]:r.protocol}`)}
 const addConf=async(t,f)=>{const p=parseConf(t,f);return added(await api.save(p.name,toml(p)))};
 const addOvpn=async(t,f,u,pw)=>added(await api.ovpn(f.replace(/\.ovpn$/i,''),t,u||null,pw||null));
+const dec=s=>{try{return decodeURIComponent(s)}catch(e){return s}},tq=v=>JSON.stringify(v);
 function hy2Toml(u){
-  let url;try{url=new URL(u.trim().replace(/^hy2:/i,'hysteria2:'))}catch(e){throw Error('Некорректная ссылка Hysteria2.')}
-  if(url.protocol!=='hysteria2:'||!url.hostname)throw Error('Ссылка должна начинаться с hysteria2:// или hy2://');
-  const q=url.searchParams,auth=decodeURIComponent(url.username)+(url.password?':'+decodeURIComponent(url.password):'');
-  if(!decodeURIComponent(url.username))throw Error('В ссылке нет пароля (hysteria2://пароль@host:port).');
-  const s=v=>JSON.stringify(v);let t=`protocol = "hysteria2"\nserver = ${s(url.hostname+':'+(url.port||443))}\npassword = ${s(auth)}\n`;
-  if(q.get('sni'))t+=`sni = ${s(q.get('sni'))}\n`;
-  if(q.get('insecure')=='1')t+='insecure = true\n';
-  if(q.get('pinSHA256'))t+=`pin_sha256 = ${s(q.get('pinSHA256'))}\n`;
-  if(q.get('obfs-password'))t+=`obfs_password = ${s(q.get('obfs-password'))}\n`;
-  return{name:decodeURIComponent(url.hash.slice(1))||url.hostname,toml:t};
+  const m=u.trim().match(/^(?:hysteria2|hy2):\/\/(?:([^@\/?#]*)@)?([^\/?#]+)\/?(?:\?([^#]*))?(?:#(.*))?$/i);
+  if(!m)throw Error('Не удалось разобрать ссылку Hysteria2 (ожидается hysteria2://пароль@host:порт/?…#название).');
+  const auth=dec(m[1]||''),q=new URLSearchParams(m[3]||''),g=(...k)=>{for(const x of k)if(q.get(x))return q.get(x);return''};
+  if(!auth)throw Error('В ссылке Hysteria2 нет пароля.');
+  let hp=m[2];if(!/:\d/.test(hp.replace(/^\[[^\]]*\]/,'')))hp+=':443';
+  if(g('mport'))hp+=','+g('mport');
+  let t=`protocol = "hysteria2"\nserver = ${tq(hp)}\npassword = ${tq(auth)}\n`;
+  if(g('sni','peer'))t+=`sni = ${tq(g('sni','peer'))}\n`;
+  if(['1','true'].includes(g('insecure','allowInsecure')))t+='insecure = true\n';
+  if(g('pinSHA256','pin'))t+=`pin_sha256 = ${tq(g('pinSHA256','pin'))}\n`;
+  if(g('obfs-password','obfs_password'))t+=`obfs_password = ${tq(g('obfs-password','obfs_password'))}\n`;
+  return{name:dec((m[4]||'').trim())||hp.replace(/:.*$/,''),toml:t};
 }
-async function importFiles(fs){for(const f of fs){try{const t=await f.text();/\.ovpn$/i.test(f.name)?await addOvpn(t,f.name):await addConf(t,f.name)}catch(e){toast(f.name+': '+(e.message||e))}}}
+function vlessToml(u){
+  const m=u.trim().match(/^vless:\/\/([^@\/?#]+)@(\[[^\]]+\]|[^:\/?#]+):(\d+)\/?(?:\?([^#]*))?(?:#(.*))?$/i);
+  if(!m)throw Error('Не удалось разобрать ссылку VLESS (ожидается vless://uuid@host:порт?…#название).');
+  const id=dec(m[1]),host=m[2].replace(/^\[|\]$/g,''),q=new URLSearchParams(m[4]||''),g=(...k)=>{for(const x of k)if(q.get(x))return q.get(x);return''};
+  const sec=(g('security')||'none').toLowerCase();let type=(g('type')||'tcp').toLowerCase();
+  if(type=='h2')type='http';if(type=='splithttp')type='xhttp';
+  if(!/^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))throw Error('UUID в ссылке VLESS некорректен.');
+  if(!['none','tls','reality'].includes(sec))throw Error(`security=${sec} не поддерживается (none, tls, reality).`);
+  if(!['tcp','ws','grpc','http','httpupgrade','xhttp','kcp'].includes(type))throw Error(`Транспорт «${type}» не поддерживается (tcp, ws, grpc, http, httpupgrade, xhttp, kcp).`);
+  let t=`protocol = "vless"\nserver = ${tq(host)}\nport = ${m[3]}\nuuid = ${tq(id)}\nsecurity = ${tq(sec)}\ntransport = ${tq(type)}\n`;
+  const s=(k,v)=>{if(v)t+=`${k} = ${tq(v)}\n`};
+  s('flow',g('flow'));s('sni',g('sni','peer'));s('fingerprint',g('fp'));
+  if(g('alpn'))t+=`alpn = [${g('alpn').split(',').map(tq).join(',')}]\n`;
+  if(['1','true'].includes(g('allowInsecure','insecure')))t+='insecure = true\n';
+  s('public_key',g('pbk'));s('short_id',g('sid'));s('spider_x',g('spx'));
+  s('host',g('host'));s('path',g('path'));s('service_name',g('serviceName'));
+  if(type=='xhttp'){s('xhttp_mode',g('mode'));s('extra',g('extra'))}
+  if(type=='kcp'){if(/^\d+$/.test(g('mtu')))t+=`mtu = ${g('mtu')}\n`;if(/^\d+$/.test(g('tti')))t+=`tti = ${g('tti')}\n`;s('seed',g('seed'));s('header_type',g('headerType'))}
+  s('finalmask',g('fm'));
+  return{name:dec((m[5]||'').trim())||host,toml:t};
+}
+/* Подписка: по ссылке лежит список ключей (чаще всего base64). Скачивается на стороне приложения. */
+async function importSub(url){
+  let body;try{body=await api.fetchSub(url)}catch(e){throw Error('Не удалось загрузить подписку: '+(e.message||e))}
+  let txt=String(body).trim();
+  if(!/:\/\//.test(txt)){try{const b=txt.replace(/\s+/g,'').replace(/-/g,'+').replace(/_/g,'/'),bin=atob(b+'='.repeat((4-b.length%4)%4));txt=new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)))}catch(e){}}
+  if(/^\s*[{\[]/.test(txt)||/^proxies:/m.test(txt))throw Error('Подписка в формате JSON/Clash не поддерживается: нужен список ссылок (base64).');
+  const links=txt.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),ok=links.filter(l=>/^(hysteria2|hy2|vless):\/\//i.test(l)),skip=links.length-ok.length;
+  if(!ok.length)throw Error(`В подписке нет поддерживаемых ссылок (найдено ${links.length}; vmess/trojan/ss пока не поддерживаются).`);
+  await importAny(ok.join('\n'));
+  if(skip)toast(`Подписка импортирована; пропущено неподдерживаемых ссылок: ${skip}`);
+}
+/* Универсальный импорт: формат определяется по содержимому, вкладка не важна. Несколько ссылок — по одной в строке. */
+async function importAny(text,fname){
+  const t=text.trim();if(!t)throw Error('Пусто: вставьте конфиг или ссылку.');
+  if(/^\s*\[Interface\]/im.test(t))return addConf(t,fname||'');
+  if(/^\s*remote\s+\S+/im.test(t))return addOvpn(t,fname||'openvpn');
+  const lines=t.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);let n=0,errs=[];
+  for(const l of lines){
+    try{
+      if(/^https?:\/\/\S+$/i.test(l)){await importSub(l);n++;continue}
+      const r=/^(hysteria2|hy2):\/\//i.test(l)?hy2Toml(l):/^vless:\/\//i.test(l)?vlessToml(l):null;
+      if(!r)throw Error('Неизвестный формат: '+l.slice(0,40)+'…');
+      await added(await api.save(r.name,r.toml));n++;
+    }catch(e){errs.push(e.message||String(e))}
+  }
+  if(errs.length&&!n)throw Error(errs[0]);
+  if(errs.length)toast(`Добавлено ${n}, ошибок ${errs.length}: ${errs[0]}`);
+}
+async function importFiles(fs){for(const f of fs){try{const t=await f.text();/\.ovpn$/i.test(f.name)?await addOvpn(t,f.name):await importAny(t,f.name)}catch(e){toast(f.name+': '+(e.message||e))}}}
 async function doImp(){
   const er=$('#er');er.textContent='';
   try{
-    if(tab=='awg'){const t=$('#ta').value;if(!t.trim())throw Error('Вставьте содержимое .conf или выберите файл.');await addConf(t,'');$('#ta').value=''}
-    else if(tab=='hy2'){const r=hy2Toml($('#hu').value);await added(await api.save(r.name,r.toml));$('#hu').value=''}
-    else{if(!ovf)throw Error('Выберите файл .ovpn.');await addOvpn(ovf.text,ovf.name,$('#ou').value,$('#op').value);ovf=null;$('#on').textContent='файл не выбран'}
+    if(tab=='ovpn'){if(!ovf)throw Error('Выберите файл .ovpn.');await addOvpn(ovf.text,ovf.name,$('#ou').value,$('#op').value);ovf=null;$('#on').textContent='файл не выбран'}
+    else{const id={awg:'ta',hy2:'hu',vless:'vu'}[tab],el=$('#'+id);await importAny(el.value);el.value=''}
     $('#dlg').close();
   }catch(x){er.textContent=x.message||String(x)}
 }
@@ -362,7 +430,16 @@ function frame(ts){
   el.onpointermove=e=>{if(!G.drag)return;G.lon-=(e.clientX-lx)*.4;G.lat=Math.max(-80,Math.min(80,G.lat+(e.clientY-ly)*.4));lx=e.clientX;ly=e.clientY};
   el.onpointerup=el.onpointercancel=()=>{G.drag=0;G.hold=performance.now()+4000;el.style.cursor='grab'}})();
 
+$('#unb').onclick=async()=>{try{await api.release()}catch(e){toast(String(e))}cs=idle('idle');draw();setTimeout(pollStatus,2500)};
 /* ---------- init ---------- */
+if(isAndroid){
+  delete PROT.openvpn;const oi=TABS.findIndex(t=>t[0]=='ovpn');if(oi>=0)TABS.splice(oi,1);
+  ['#sKs','#sLan'].forEach(s=>{const f=document.querySelector(s);if(f)f.closest('.f').hidden=true});
+  document.querySelector('#aksw').hidden=false;document.querySelector('#sysvpn').onclick=()=>api.release().catch(()=>{});
+  document.querySelector('#drop span').textContent='Добавьте профиль: файл, ссылка или подписка';
+  S.ks=false;
+}
+window.__importText=t=>importAny(t).then(()=>toast('Готово')).catch(e=>toast(e.message||String(e)));
 apply();
 (async()=>{
   await refresh();

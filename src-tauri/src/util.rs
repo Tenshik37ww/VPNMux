@@ -182,3 +182,13 @@ pub fn check_plain(name: &str, value: &str) -> Result<()> {
     }
     Ok(())
 }
+
+/// Последние строки лога ядра (для сообщений об ошибках).
+pub fn log_tail(n: usize) -> String {
+    std::fs::read_to_string(state_dir().join("core.log"))
+        .map(|t| {
+            let v: Vec<&str> = t.lines().rev().take(n).collect();
+            v.into_iter().rev().collect::<Vec<_>>().join("\n")
+        })
+        .unwrap_or_default()
+}

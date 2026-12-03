@@ -87,6 +87,8 @@ pub fn core_main(args: &[String]) -> i32 {
     };
     let _ = STOP.set(PathBuf::from(stop));
     STATE.lock().unwrap().id = get("--id").unwrap_or_default();
+    // --ks включает kill-switch, --ks-lan разрешает локальную сеть
+    let ks = if args.iter().any(|a| a == "--ks") { Some(args.iter().any(|a| a == "--ks-lan")) } else { None };
 
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().expect("tokio");
     rt.block_on(async move {
@@ -103,7 +105,7 @@ pub fn core_main(args: &[String]) -> i32 {
         });
         let res: anyhow::Result<()> = async {
             let p = Profile::load(Path::new(&profile))?;
-            backend::run(p).await
+            backend::run(p, ks).await
         }
         .await;
         hb.abort();
@@ -113,9 +115,22 @@ pub fn core_main(args: &[String]) -> i32 {
                 0
             }
             Err(e) => {
-                set_state("error", &format!("{e:#}"), None);
+                let ph = if crate::killswitch::active() { "blocked" } else { "error" };
+                set_state(ph, &format!("{e:#}"), None);
                 1
             }
         }
+    })
+}
+
+/// `--ks-off`: снять блокировку kill-switch (запускается с правами администратора).
+pub fn ks_off_main() -> i32 {
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("tokio");
+    rt.block_on(async {
+        if util::ensure_root().is_err() {
+            return 3;
+        }
+        let _ = util::init_state_dir();
+        if crate::killswitch::release().await.is_ok() { 0 } else { 1 }
     })
 }

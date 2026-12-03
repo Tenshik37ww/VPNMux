@@ -17,14 +17,19 @@ pub enum Profile {
     AmneziaWg(AmneziaCfg),
     #[serde(rename = "amneziawg2")]
     AmneziaWg2(AmneziaCfg),
+    #[serde(rename = "amneziawg3")]
+    AmneziaWg3(AmneziaCfg),
     #[serde(rename = "openvpn")]
     OpenVpn(OpenVpnCfg),
+    #[serde(rename = "vless")]
+    Vless(VlessCfg),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum AwgVersion {
     V1,
     V2,
+    V3,
 }
 
 impl Profile {
@@ -42,7 +47,9 @@ impl Profile {
             Profile::Hysteria2(c) => c.validate(),
             Profile::AmneziaWg(c) => c.validate(AwgVersion::V1),
             Profile::AmneziaWg2(c) => c.validate(AwgVersion::V2),
+            Profile::AmneziaWg3(c) => c.validate(AwgVersion::V3),
             Profile::OpenVpn(c) => c.validate(),
+            Profile::Vless(c) => c.validate(),
         }
     }
 
@@ -51,7 +58,9 @@ impl Profile {
             Profile::Hysteria2(_) => "Hysteria2",
             Profile::AmneziaWg(_) => "AmneziaWG 1.x",
             Profile::AmneziaWg2(_) => "AmneziaWG 2.0",
+            Profile::AmneziaWg3(_) => "AmneziaWG 3.x",
             Profile::OpenVpn(_) => "OpenVPN",
+            Profile::Vless(_) => "VLESS",
         }
     }
 }
@@ -211,9 +220,39 @@ pub struct Obfuscation {
     pub i3: Option<String>,
     pub i4: Option<String>,
     pub i5: Option<String>,
+    // только 3.x (3.0 и 3.1)
+    pub header_protection_key: Option<String>,
+    pub content_padding_addition: Option<HValue>,
+    pub rekey_after_time: Option<HValue>,
+    pub rekey_timeout: Option<HValue>,
+    pub reject_after_time: Option<HValue>,
+    pub keepalive_timeout: Option<HValue>,
+    pub max_handshake_attempts: Option<HValue>,
+    pub random_trailers: Option<String>,
+    pub disable_cookies: Option<String>,
 }
 
 impl Obfuscation {
+    pub fn has_v3_keys(&self) -> bool {
+        self.header_protection_key.is_some()
+            || self.content_padding_addition.is_some()
+            || self.rekey_after_time.is_some()
+            || self.rekey_timeout.is_some()
+            || self.reject_after_time.is_some()
+            || self.keepalive_timeout.is_some()
+            || self.max_handshake_attempts.is_some()
+            || self.random_trailers.is_some()
+            || self.disable_cookies.is_some()
+    }
+    pub fn ranges_u16(&self) -> [(&'static str, &Option<HValue>); 5] {
+        [
+            ("content_padding_addition", &self.content_padding_addition),
+            ("rekey_after_time", &self.rekey_after_time),
+            ("rekey_timeout", &self.rekey_timeout),
+            ("reject_after_time", &self.reject_after_time),
+            ("keepalive_timeout", &self.keepalive_timeout),
+        ]
+    }
     pub fn h_all(&self) -> [(&'static str, &Option<HValue>); 4] {
         [("h1", &self.h1), ("h2", &self.h2), ("h3", &self.h3), ("h4", &self.h4)]
     }
@@ -249,7 +288,7 @@ fn check_wg_key(name: &str, k: &str) -> Result<()> {
 
 impl AmneziaCfg {
     pub fn validate(&self, ver: AwgVersion) -> Result<()> {
-        let tag = if ver == AwgVersion::V1 { "amneziawg" } else { "amneziawg2" };
+        let tag = match ver { AwgVersion::V1 => "amneziawg", AwgVersion::V2 => "amneziawg2", AwgVersion::V3 => "amneziawg3" };
 
         if self.interface.is_empty()
             || self.interface.len() > 15
@@ -283,9 +322,13 @@ impl AmneziaCfg {
             }
         }
 
+        if ver != AwgVersion::V3 && o.has_v3_keys() {
+            bail!("{tag}: найдены параметры AmneziaWG 3.x (HeaderProtectionKey, ContentPaddingAddition…) — используйте protocol = \"amneziawg3\"");
+        }
         match ver {
             AwgVersion::V1 => self.validate_v1(),
             AwgVersion::V2 => self.validate_v2(),
+            AwgVersion::V3 => self.validate_v3(),
         }
     }
 
@@ -329,6 +372,61 @@ impl AmneziaCfg {
                 bail!("amneziawg: значения h1..h4 должны быть уникальны");
             }
             seen.push(*v);
+        }
+        Ok(())
+    }
+
+    /// AmneziaWG 3.0 / 3.1: H1–H4 — диапазоны либо «режим совместимости» (значение, равное номеру: H1=1…),
+    /// при Header Protection нужны S1–S4 ≥ 12 и ключ.
+    fn validate_v3(&self) -> Result<()> {
+        let o = &self.obfuscation;
+        if let (Some(jmin), Some(jmax)) = (o.jmin, o.jmax) {
+            if jmin > jmax {
+                bail!("amneziawg3: jmin не должен превышать jmax");
+            }
+        }
+        let mut ranges: Vec<(u32, u32, &str)> = Vec::new();
+        for (i, (n, h)) in o.h_all().into_iter().enumerate() {
+            if let Some(h) = h {
+                let (lo, hi) = h.bounds().with_context(|| format!("amneziawg3: {n}"))?;
+                let compat = lo == hi && lo == (i as u32 + 1);
+                if !compat && lo < 5 {
+                    bail!("amneziawg3: {n} должен быть >= 5 либо равен {} (режим совместимости)", i + 1);
+                }
+                ranges.push((lo, hi, n));
+            }
+        }
+        ranges.sort();
+        for w in ranges.windows(2) {
+            if w[0].1 >= w[1].0 {
+                bail!("amneziawg3: диапазоны {} и {} пересекаются", w[0].2, w[1].2);
+            }
+        }
+        for (n, r) in o.ranges_u16().into_iter().chain([("max_handshake_attempts", &o.max_handshake_attempts)]) {
+            if let Some(r) = r {
+                let (_, hi) = r.bounds().with_context(|| format!("amneziawg3: {n}"))?;
+                if hi > 65535 {
+                    bail!("amneziawg3: {n} не должен превышать 65535");
+                }
+            }
+        }
+        for (n, v) in [("random_trailers", &o.random_trailers), ("disable_cookies", &o.disable_cookies)] {
+            if let Some(v) = v {
+                if !["on", "off"].contains(&v.to_lowercase().as_str()) {
+                    bail!("amneziawg3: {n} должен быть on или off");
+                }
+            }
+        }
+        if let Some(k) = &o.header_protection_key {
+            check_plain("header_protection_key", k)?;
+            if k.trim().is_empty() {
+                bail!("amneziawg3: header_protection_key пустой");
+            }
+            for (n, v) in [("s1", o.s1), ("s2", o.s2), ("s3", o.s3), ("s4", o.s4)] {
+                if v.map_or(true, |v| v < 12) {
+                    bail!("amneziawg3: при Header Protection {n} должен быть задан и >= 12");
+                }
+            }
         }
         Ok(())
     }
@@ -391,7 +489,9 @@ impl Profile {
             Profile::Hysteria2(_) => "hysteria2",
             Profile::AmneziaWg(_) => "amneziawg",
             Profile::AmneziaWg2(_) => "amneziawg2",
+            Profile::AmneziaWg3(_) => "amneziawg3",
             Profile::OpenVpn(_) => "openvpn",
+            Profile::Vless(_) => "vless",
         }
     }
 
@@ -399,7 +499,8 @@ impl Profile {
     pub fn endpoint(&self) -> String {
         match self {
             Profile::Hysteria2(c) => c.server.clone(),
-            Profile::AmneziaWg(c) | Profile::AmneziaWg2(c) => c.peer.endpoint.clone(),
+            Profile::Vless(c) => format!("{}:{}", c.server, c.port),
+            Profile::AmneziaWg(c) | Profile::AmneziaWg2(c) | Profile::AmneziaWg3(c) => c.peer.endpoint.clone(),
             Profile::OpenVpn(c) => std::fs::read_to_string(&c.config)
                 .ok()
                 .and_then(|t| {
@@ -415,3 +516,127 @@ impl Profile {
         }
     }
 }
+
+impl Profile {
+    /// Все адреса, к которым туннель обязан иметь доступ (для kill-switch).
+    pub fn endpoints(&self) -> Vec<String> {
+        match self {
+            Profile::OpenVpn(c) => std::fs::read_to_string(&c.config)
+                .ok()
+                .map(|t| {
+                    t.lines()
+                        .filter_map(|l| {
+                            let mut it = l.split_whitespace();
+                            (it.next() == Some("remote")).then(|| {
+                                let h = it.next().unwrap_or("").to_string();
+                                format!("{h}:{}", it.next().unwrap_or("1194"))
+                            })
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+            _ => vec![self.endpoint()],
+        }
+    }
+}
+
+// ───────────── VLESS (через sing-box) ─────────────
+#[derive(Debug, Deserialize)]
+pub struct VlessCfg {
+    pub server: String,
+    pub port: u16,
+    pub uuid: String,
+    pub flow: Option<String>,
+    /// none | tls | reality
+    #[serde(default = "d_sec_none")]
+    pub security: String,
+    /// tcp | ws | grpc | http | httpupgrade
+    #[serde(default = "d_tcp")]
+    pub transport: String,
+    pub sni: Option<String>,
+    pub fingerprint: Option<String>,
+    #[serde(default)]
+    pub alpn: Vec<String>,
+    #[serde(default)]
+    pub insecure: bool,
+    /// Reality: public key (pbk) и short id (sid)
+    pub public_key: Option<String>,
+    pub short_id: Option<String>,
+    pub host: Option<String>,
+    pub path: Option<String>,
+    pub service_name: Option<String>,
+    /// xhttp: auto | packet-up | stream-up | stream-one
+    pub xhttp_mode: Option<String>,
+    /// JSON-строка: параметр `extra` из ссылки (xhttp)
+    pub extra: Option<String>,
+    pub mtu: Option<u32>,
+    pub tti: Option<u32>,
+    pub seed: Option<String>,
+    pub header_type: Option<String>,
+    /// JSON-строка: параметр `fm` (finalmask) из ссылки
+    pub finalmask: Option<String>,
+    pub spider_x: Option<String>,
+    #[serde(default)]
+    pub mode: Hy2Mode,
+    #[serde(default = "d_vless_tun")]
+    pub tun_name: String,
+    #[serde(default = "d_socks")]
+    pub socks5_listen: String,
+    #[serde(default = "d_singbox")]
+    pub binary: String,
+}
+
+impl VlessCfg {
+    fn validate(&self) -> Result<()> {
+        let b = self.uuid.as_bytes();
+        let ok = b.len() == 36
+            && b.iter().enumerate().all(|(i, c)| if [8, 13, 18, 23].contains(&i) { *c == b'-' } else { c.is_ascii_hexdigit() });
+        if !ok {
+            bail!("vless: некорректный uuid");
+        }
+        if self.server.is_empty() || self.port == 0 {
+            bail!("vless: не заданы server/port");
+        }
+        if !["none", "tls", "reality"].contains(&self.security.as_str()) {
+            bail!("vless: security должен быть none, tls или reality");
+        }
+        if !["tcp", "ws", "grpc", "http", "httpupgrade", "xhttp", "kcp"].contains(&self.transport.as_str()) {
+            bail!("vless: транспорт `{}` не поддерживается (tcp, ws, grpc, http, httpupgrade, xhttp, kcp)", self.transport);
+        }
+        if self.security == "reality" && self.public_key.as_deref().unwrap_or("").is_empty() {
+            bail!("vless: для reality нужен public_key (параметр pbk)");
+        }
+        if self.transport == "http" && self.security == "none" {
+            bail!("vless: транспорт http требует TLS");
+        }
+        if self.tun_name.len() > 15 {
+            bail!("vless: `tun_name` длиннее 15 символов");
+        }
+        check_plain("server", &self.server)?;
+        check_plain("uuid", &self.uuid)?;
+        for (n, v) in [
+            ("sni", &self.sni),
+            ("path", &self.path),
+            ("host", &self.host),
+            ("service_name", &self.service_name),
+            ("flow", &self.flow),
+            ("public_key", &self.public_key),
+            ("short_id", &self.short_id),
+            ("fingerprint", &self.fingerprint),
+        ] {
+            if let Some(v) = v {
+                check_plain(n, v)?;
+            }
+        }
+        for (n, v) in [("extra", &self.extra), ("finalmask", &self.finalmask)] {
+            if let Some(v) = v {
+                serde_json::from_str::<serde_json::Value>(v).map_err(|e| anyhow!("vless: `{n}` — некорректный JSON: {e}"))?;
+            }
+        }
+        Ok(())
+    }
+}
+fn d_sec_none() -> String { "none".into() }
+fn d_tcp() -> String { "tcp".into() }
+fn d_vless_tun() -> String { "vpnmux".into() }
+fn d_singbox() -> String { "sing-box".into() }

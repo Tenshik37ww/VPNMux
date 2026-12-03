@@ -1,0 +1,14 @@
+C:\Users\Andrey\Downloads\vpnmux-app\vpnmux-app\src-tauri\target\release\deps\serde-3c25acd438c3291f.d: C:\Users\Andrey\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\lib.rs C:\Users\Andrey\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\integer128.rs C:\Users\Andrey\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\mod.rs C:\Users\Andrey\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\de.rs C:\Users\Andrey\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\ser.rs C:\Users\Andrey\Downloads\vpnmux-app\vpnmux-app\src-tauri\target\release\build\serde-96986c007b32172c\out/private.rs
+
+C:\Users\Andrey\Downloads\vpnmux-app\vpnmux-app\src-tauri\target\release\deps\libserde-3c25acd438c3291f.rlib: C:\Users\Andrey\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\lib.rs C:\Users\Andrey\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\integer128.rs C:\Users\Andrey\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\mod.rs C:\Users\Andrey\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\de.rs C:\Users\Andrey\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\ser.rs C:\Users\Andrey\Downloads\vpnmux-app\vpnmux-app\src-tauri\target\release\build\serde-96986c007b32172c\out/private.rs
+
+C:\Users\Andrey\Downloads\vpnmux-app\vpnmux-app\src-tauri\target\release\deps\libserde-3c25acd438c3291f.rmeta: C:\Users\Andrey\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\lib.rs C:\Users\Andrey\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\integer128.rs C:\Users\Andrey\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\mod.rs C:\Users\Andrey\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\de.rs C:\Users\Andrey\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\ser.rs C:\Users\Andrey\Downloads\vpnmux-app\vpnmux-app\src-tauri\target\release\build\serde-96986c007b32172c\out/private.rs
+
+C:\Users\Andrey\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\lib.rs:
+C:\Users\Andrey\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\integer128.rs:
+C:\Users\Andrey\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\mod.rs:
+C:\Users\Andrey\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\de.rs:
+C:\Users\Andrey\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\ser.rs:
+C:\Users\Andrey\Downloads\vpnmux-app\vpnmux-app\src-tauri\target\release\build\serde-96986c007b32172c\out/private.rs:
+
+# env-dep:OUT_DIR=C:\\Users\\Andrey\\Downloads\\vpnmux-app\\vpnmux-app\\src-tauri\\target\\release\\build\\serde-96986c007b32172c\\out

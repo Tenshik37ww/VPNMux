@@ -56,6 +56,19 @@ fn expand(s: &str) -> String {
     out
 }
 
+/// HTTP-клиент с таймаутами: без них недоступный сайт вешает загрузку навсегда.
+fn client() -> Result<reqwest::Client> {
+    Ok(reqwest::Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(15))
+        .read_timeout(std::time::Duration::from_secs(30))
+        .build()?)
+}
+
+/// Ищет файл в архиве по точному пути или по суффиксу `/имя` (в архивах sing-box есть каталог с версией).
+fn find_file<'a>(files: &'a HashMap<String, String>, path: &str) -> Option<&'a String> {
+    files.iter().find(|(k, _)| path == k.as_str() || path.ends_with(&format!("/{k}"))).map(|(_, v)| v)
+}
+
 fn make_exec(p: &Path) -> Result<()> {
     #[cfg(unix)]
     {
@@ -71,7 +84,7 @@ async fn expected(e: &Entry) -> Result<String> {
         return Ok(e.sha256.to_lowercase());
     }
     if let (Some(u), Some(n)) = (&e.hashes_url, &e.hash_name) {
-        let t = reqwest::get(u).await?.error_for_status()?.text().await?;
+        let t = client()?.get(u).send().await?.error_for_status()?.text().await?;
         for l in t.lines() {
             let mut it = l.split_whitespace();
             if let (Some(h), Some(f)) = (it.next(), it.next_back()) {
@@ -99,6 +112,10 @@ pub async fn ensure(name: &str) -> Result<PathBuf> {
     std::fs::create_dir_all(&dir)?;
     let bin = if e.kind == "msi" { PathBuf::from(expand(&e.bin)) } else { dir.join(&e.bin) };
     let marker = dir.join(".installed");
+    // MSI уже установлен (служба может быть запущена) — повторная установка даст ошибку 1602
+    if e.kind == "msi" && bin.exists() {
+        return Ok(bin);
+    }
 
     let want = match expected(&e).await {
         Ok(h) => h,
@@ -118,22 +135,41 @@ pub async fn ensure(name: &str) -> Result<PathBuf> {
 
     let label = format!("Загрузка {name}…");
     set_state("downloading", &label, Some(0));
-    let mut resp = reqwest::get(&e.url)
-        .await
-        .with_context(|| format!("загрузка {}", e.url))?
-        .error_for_status()?;
-    let total = resp.content_length().unwrap_or(0);
-    let (mut buf, mut last) = (Vec::new(), 0u8);
-    while let Some(c) = resp.chunk().await? {
-        buf.extend_from_slice(&c);
-        if total > 0 {
-            let pct = (buf.len() as u64 * 100 / total) as u8;
-            if pct != last {
-                last = pct;
-                set_state("downloading", &label, Some(pct));
+    let download = async {
+        let mut resp = client()?
+            .get(&e.url)
+            .send()
+            .await
+            .with_context(|| format!("загрузка {}", e.url))?
+            .error_for_status()?;
+        let total = resp.content_length().unwrap_or(0);
+        let (mut buf, mut last) = (Vec::new(), 0u8);
+        while let Some(c) = resp.chunk().await? {
+            buf.extend_from_slice(&c);
+            if total > 0 {
+                let pct = (buf.len() as u64 * 100 / total) as u8;
+                if pct != last {
+                    last = pct;
+                    set_state("downloading", &label, Some(pct));
+                }
             }
         }
-    }
+        Ok::<Vec<u8>, anyhow::Error>(buf)
+    };
+    let buf = match download.await {
+        Ok(b) => b,
+        Err(err) => {
+            // сайт недоступен: если файл уже лежит на месте (например, положен вручную) — используем его
+            if bin.exists() {
+                tracing::warn!("не удалось обновить {name}: {err:#}; используется имеющийся файл");
+                return Ok(bin);
+            }
+            bail!(
+                "не удалось скачать `{name}`: {err:#}. Если сайт недоступен в вашей сети, скачайте файл вручную и положите сюда: {}",
+                bin.display()
+            );
+        }
+    };
     let got = hex::encode(Sha256::digest(&buf));
     if got != want {
         bail!("контрольная сумма `{name}` не совпала (ожидалось {want}, получено {got}): установка отменена");
@@ -147,19 +183,30 @@ pub async fn ensure(name: &str) -> Result<PathBuf> {
         }
         "zip" => {
             let mut z = zip::ZipArchive::new(Cursor::new(&buf))?;
-            for (src, dst) in &e.files {
-                let mut f = z.by_name(src).with_context(|| format!("`{src}` не найден в архиве"))?;
-                let mut out = Vec::new();
-                f.read_to_end(&mut out)?;
-                std::fs::write(dir.join(dst), out)?;
+            for i in 0..z.len() {
+                let mut f = z.by_index(i)?;
+                if f.is_dir() {
+                    continue;
+                }
+                let name = f.name().replace('\\', "/");
+                if let Some(dst) = find_file(&e.files, &name) {
+                    let mut out = Vec::new();
+                    f.read_to_end(&mut out)?;
+                    let t = dir.join(dst);
+                    std::fs::write(&t, out)?;
+                    make_exec(&t)?;
+                }
             }
         }
         "tgz" => {
             let mut ar = tar::Archive::new(flate2::read::GzDecoder::new(&buf[..]));
             for en in ar.entries()? {
                 let mut en = en?;
-                let p = en.path()?.to_string_lossy().trim_start_matches("./").to_string();
-                if let Some(dst) = e.files.get(&p) {
+                if !en.header().entry_type().is_file() {
+                    continue;
+                }
+                let p = en.path()?.to_string_lossy().replace('\\', "/");
+                if let Some(dst) = find_file(&e.files, &p) {
                     let mut out = Vec::new();
                     en.read_to_end(&mut out)?;
                     let t = dir.join(dst);
@@ -171,9 +218,10 @@ pub async fn ensure(name: &str) -> Result<PathBuf> {
         "msi" => {
             let pkg = dir.join("package.msi");
             std::fs::write(&pkg, &buf)?;
-            let st = util::cmd("msiexec").arg("/i").arg(&pkg).args(["/qn", "/norestart"]).status().await?;
-            if !st.success() && st.code() != Some(3010) {
-                bail!("msiexec завершился с ошибкой: {st}");
+            let log = dir.join("msi.log");
+            let st = util::cmd("msiexec").arg("/i").arg(&pkg).args(["/qn", "/norestart", "/l*v"]).arg(&log).status().await?;
+            if !st.success() && st.code() != Some(3010) && !bin.exists() {
+                bail!("msiexec завершился с ошибкой: {st} (журнал: {})", log.display());
             }
         }
         k => bail!("неизвестный тип компонента `{k}`"),

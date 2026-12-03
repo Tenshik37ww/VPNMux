@@ -1,0 +1,2 @@
+cargo:rustc-link-search=native=C:\Users\Andrey\Downloads\vpnmux-app\vpnmux-app\src-tauri\target\release\build\webview2-com-sys-76b18b0955d88da4\out\x64
+cargo:rustc-link-lib=advapi32

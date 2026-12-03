@@ -16,11 +16,12 @@ pub struct Hysteria2 {
     cfg: Hysteria2Cfg,
     child: Option<Child>,
     conf_path: Option<PathBuf>,
+    iface: Option<String>,
 }
 
 impl Hysteria2 {
     pub fn new(cfg: Hysteria2Cfg) -> Self {
-        Self { cfg, child: None, conf_path: None }
+        Self { cfg, child: None, conf_path: None, iface: None }
     }
 
     async fn resolve_server(&self) -> Result<Vec<IpAddr>> {
@@ -43,7 +44,7 @@ impl Hysteria2 {
         Ok(ips)
     }
 
-    async fn build_config(&self) -> Result<Value> {
+    async fn build_config(&self, tun: &str) -> Result<Value> {
         let c = &self.cfg;
         let mut root = json!({ "server": c.server, "auth": c.password });
 
@@ -94,7 +95,7 @@ impl Hysteria2 {
                     route["ipv6Exclude"] = json!(v6);
                 }
                 root["tun"] = json!({
-                    "name": c.tun_name,
+                    "name": tun,
                     "mtu": 1500,
                     "timeout": "5m",
                     "address": { "ipv4": "100.100.100.101/30", "ipv6": "2001::ff03/126" },
@@ -111,8 +112,15 @@ impl Tunnel for Hysteria2 {
         "Hysteria2"
     }
 
+    fn iface(&self) -> Option<String> {
+        self.iface.clone()
+    }
+
     async fn up(&mut self) -> Result<()> {
-        let conf = self.build_config().await?;
+        // macOS допускает только имена utunN
+        let tun = if cfg!(target_os = "macos") { free_utun().await } else { self.cfg.tun_name.clone() };
+        self.iface = if self.cfg.mode == Hy2Mode::Tun { Some(tun.clone()) } else { None };
+        let conf = self.build_config(&tun).await?;
         let path = util::runtime_dir()?.join("hysteria2.yaml");
         util::write_secret(&path, &serde_yaml::to_string(&conf)?)?;
         self.conf_path = Some(path.clone());
@@ -137,7 +145,7 @@ impl Tunnel for Hysteria2 {
         tokio::time::sleep(Duration::from_millis(1500)).await;
         if let Some(st) = self.child.as_mut().unwrap().try_wait()? {
             self.child = None;
-            bail!("hysteria завершился сразу после запуска: {st}");
+            bail!("hysteria завершился сразу после запуска: {st}\n{}", util::log_tail(8));
         }
         Ok(())
     }
@@ -164,11 +172,24 @@ async fn resolve_hysteria() -> Result<PathBuf> {
     let bin = crate::components::ensure("hysteria").await?;
     #[cfg(windows)]
     {
-        let dll = crate::components::ensure("wintun").await?;
         let dst = bin.with_file_name("wintun.dll");
         if !dst.exists() {
-            std::fs::copy(&dll, &dst)?;
+            // wintun.dll нужен не всем сборкам; недоступность сайта не должна блокировать запуск
+            match crate::components::ensure("wintun").await {
+                Ok(dll) => {
+                    std::fs::copy(&dll, &dst)?;
+                }
+                Err(e) => tracing::warn!("wintun.dll не получен: {e:#}; продолжаем без него"),
+            }
         }
     }
     Ok(bin)
+}
+
+pub(super) async fn free_utun() -> String {
+    let used = util::output("ifconfig", &["-l"]).await.unwrap_or_default();
+    (10..200)
+        .map(|n| format!("utun{n}"))
+        .find(|n| !used.split_whitespace().any(|u| u == n))
+        .unwrap_or_else(|| "utun99".into())
 }

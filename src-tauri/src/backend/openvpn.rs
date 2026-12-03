@@ -15,17 +15,22 @@ pub struct OpenVpn {
     cfg: OpenVpnCfg,
     child: Option<Child>,
     auth_path: Option<PathBuf>,
+    iface: std::sync::Arc<std::sync::Mutex<Option<String>>>,
 }
 
 impl OpenVpn {
     pub fn new(cfg: OpenVpnCfg) -> Self {
-        Self { cfg, child: None, auth_path: None }
+        Self { cfg, child: None, auth_path: None, iface: Default::default() }
     }
 }
 
 impl Tunnel for OpenVpn {
     fn name(&self) -> &'static str {
         "OpenVPN"
+    }
+
+    fn iface(&self) -> Option<String> {
+        self.iface.lock().unwrap().clone()
     }
 
     async fn up(&mut self) -> Result<()> {
@@ -52,11 +57,15 @@ impl Tunnel for OpenVpn {
         self.child = Some(child);
 
         let (tx, rx) = oneshot::channel::<()>();
+        let ifc = self.iface.clone();
         tokio::spawn(async move {
             let mut tx = Some(tx);
             let mut lines = BufReader::new(stdout).lines();
             while let Ok(Some(line)) = lines.next_line().await {
                 tracing::info!("[openvpn] {line}");
+                if let Some(i) = line.find("Opened utun device ") {
+                    *ifc.lock().unwrap() = Some(line[i + 19..].trim().to_string());
+                }
                 if line.contains("Initialization Sequence Completed") {
                     if let Some(t) = tx.take() {
                         let _ = t.send(());

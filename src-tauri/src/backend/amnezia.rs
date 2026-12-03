@@ -24,6 +24,7 @@ struct MacTun {
     go: Child,
     dns: Vec<(String, Vec<String>)>,
     hosts: Vec<String>,
+    ifname: String,
 }
 
 impl Amnezia {
@@ -52,7 +53,7 @@ impl Amnezia {
         kv(&mut s, "Jmax", &o.jmax);
         kv(&mut s, "S1", &o.s1);
         kv(&mut s, "S2", &o.s2);
-        if self.ver == AwgVersion::V2 {
+        if self.ver != AwgVersion::V1 {
             kv(&mut s, "S3", &o.s3);
             kv(&mut s, "S4", &o.s4);
         }
@@ -60,12 +61,23 @@ impl Amnezia {
         kv(&mut s, "H2", &o.h2);
         kv(&mut s, "H3", &o.h3);
         kv(&mut s, "H4", &o.h4);
-        if self.ver == AwgVersion::V2 {
+        if self.ver != AwgVersion::V1 {
             kv(&mut s, "I1", &o.i1);
             kv(&mut s, "I2", &o.i2);
             kv(&mut s, "I3", &o.i3);
             kv(&mut s, "I4", &o.i4);
             kv(&mut s, "I5", &o.i5);
+        }
+        if self.ver == AwgVersion::V3 {
+            kv(&mut s, "HeaderProtectionKey", &o.header_protection_key);
+            kv(&mut s, "ContentPaddingAddition", &o.content_padding_addition);
+            kv(&mut s, "RekeyAfterTime", &o.rekey_after_time);
+            kv(&mut s, "RekeyTimeout", &o.rekey_timeout);
+            kv(&mut s, "RejectAfterTime", &o.reject_after_time);
+            kv(&mut s, "KeepaliveTimeout", &o.keepalive_timeout);
+            kv(&mut s, "MaxHandshakeAttempts", &o.max_handshake_attempts);
+            kv(&mut s, "RandomTrailers", &o.random_trailers);
+            kv(&mut s, "DisableCookies", &o.disable_cookies);
         }
 
         let p = &c.peer;
@@ -118,7 +130,7 @@ impl Amnezia {
             .kill_on_drop(true)
             .spawn()
             .context("запуск amneziawg-go")?;
-        self.mac = Some(MacTun { go, dns: vec![], hosts: vec![] });
+        self.mac = Some(MacTun { go, dns: vec![], hosts: vec![], ifname: String::new() });
 
         let mut ifname = String::new();
         for _ in 0..50 {
@@ -133,6 +145,7 @@ impl Amnezia {
         if ifname.is_empty() {
             bail!("amneziawg-go не создал интерфейс");
         }
+        self.mac.as_mut().unwrap().ifname = ifname.clone();
         let ifn = ifname.as_str();
         util::run_in(&dir.join("awg"), &["setconf", ifn, &wgconf.to_string_lossy()], None, &[]).await?;
 
@@ -212,6 +225,14 @@ impl Tunnel for Amnezia {
         match self.ver {
             AwgVersion::V1 => "AmneziaWG 1.x",
             AwgVersion::V2 => "AmneziaWG 2.0",
+            AwgVersion::V3 => "AmneziaWG 3.x",
+        }
+    }
+
+    fn iface(&self) -> Option<String> {
+        match &self.mac {
+            Some(m) => Some(m.ifname.clone()),
+            None => Some(self.cfg.interface.clone()),
         }
     }
 
