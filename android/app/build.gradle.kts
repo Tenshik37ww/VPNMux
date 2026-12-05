@@ -30,6 +30,7 @@ android {
         }
     }
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -59,12 +60,21 @@ dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("org.tomlj:tomlj:1.1.1")
 
+    val awgAar = file("libs/awg-tunnel.aar")
     if (awgOfficial) {
         implementation("org.vpnmux:awg-tunnel:1")
+    } else if (awgAar.exists()) {
+        // официальный модуль tunnel (amnezia-vpn/amneziawg-android), собранный в AAR шагом CI «AmneziaWG»
+        implementation(files(awgAar))
+        implementation("androidx.annotation:annotation:1.9.1")
+        implementation("androidx.collection:collection:1.4.5")
     } else {
+        // запасной вариант для локальной сборки: готовая, но неподдерживаемая библиотека (3.x может не работать)
         // Готовая библиотека AmneziaWG. Её hevtunnel исключён: у нас собственная сборка hev-socks5-tunnel (иначе конфликт .so).
         implementation("com.zaneschepke:amneziawg-android:2.3.7") {
             exclude(group = "com.zaneschepke", module = "hevtunnel")
         }
     }
+
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

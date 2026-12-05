@@ -13,7 +13,7 @@ jobs:
         with: { submodules: recursive }
 
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
+        with: { distribution: temurin, java-version: 21 }
 
       # Android SDK уже установлен на раннере (ANDROID_HOME); докачиваем только нужные компоненты
       - name: Android SDK (NDK, платформа, build-tools)
@@ -32,6 +32,19 @@ jobs:
             rm -rf "$d"
             git clone --recursive --depth 1 --shallow-submodules https://github.com/heiher/hev-socks5-tunnel "$d"
           fi
+
+      # AmneziaWG: официальный модуль tunnel собираем его собственным gradlew (нужная ему версия Gradle/AGP) -> AAR
+      - name: AmneziaWG (официальный модуль tunnel)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/amnezia-vpn/amneziawg-android/releases/latest | python3 -c "import sys,json;print(json.load(sys.stdin)['tag_name'])")
+          echo "AmneziaWG: $TAG"
+          git clone --depth 1 --branch "$TAG" --recurse-submodules --shallow-submodules https://github.com/amnezia-vpn/amneziawg-android awg-src
+          (cd awg-src && ./gradlew --no-daemon :tunnel:assembleRelease)
+          mkdir -p android/app/libs
+          cp awg-src/tunnel/build/outputs/aar/tunnel-release.aar android/app/libs/awg-tunnel.aar
+          ls -la android/app/libs
 
       # Xray и Hysteria для Android -> jniLibs
       - run: python3 scripts/fetch_android_engines.py

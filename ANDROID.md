@@ -26,7 +26,7 @@ Kill-switch — системный: «Постоянный VPN» + «Блоки�
 
 ## Что НЕ проверено (код написан без сборки и запуска на устройстве)
 - Kotlin-код не компилировался, на телефоне не запускался.
-- AmneziaWG: версия `com.zaneschepke:amneziawg-android:2.3.7` взята из Maven Central; **понимает ли её парсер ключи 3.x
+- AmneziaWG: CI собирает **официальный модуль tunnel** (последний релиз amnezia-vpn/amneziawg-android) в AAR. Maven-библиотека `com.zaneschepke:amneziawg-android` заархивирована (июнь 2026) и годится только как запасной вариант для локальной сборки; **понимает ли её парсер ключи 3.x
   (HeaderProtectionKey и др.), не проверено**. Если импорт 3.x падает — соберите официальный модуль:
   `git submodule add https://github.com/amnezia-vpn/amneziawg-android android/third_party/amneziawg-android`, переключитесь на тег
   `v3.1.20260814` и собирайте с `-PawgSource=official` (нужны Linux/macOS или WSL: там собирается Go-часть). Имена классов
